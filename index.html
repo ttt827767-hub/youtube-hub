@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouTube Hub</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e0312b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--ink:#1b1d24;--mute:#6b6f7b;--line:#e3e0d8;--acc:#e0312b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#14161c;--card:#1d2028;--ink:#f1f1f4;--mute:#9a9eab;--line:#2b2f3a;--acc:#ff5a52}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 system-ui,sans-serif;padding:20px 16px 48px;max-width:680px;margin-inline:auto}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}
+.sub,.mute{color:var(--mute);font-size:14px}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.tot,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.tot b{display:block;font-size:19px;overflow-wrap:anywhere}.tot span{font-size:12px;color:var(--mute)}
+.card{margin-bottom:10px}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line)}.bar i{display:block;height:100%}
+.row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}.n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p{font-weight:600;min-width:56px;text-align:right}
+button,.btn,select,input,textarea{font:inherit;font-size:15px;color:var(--ink);border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}
+button,.btn{font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+input,textarea,select{width:100%;margin-bottom:8px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.err{color:var(--acc);font-size:14px;margin:8px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>YouTube Hub</h1>
+<p class="sub">Toutes tes chaînes au même endroit : stats, parts, totaux et envoi de vidéos.</p>
+<div class="acts">
+  <button class="main" id="add">Ajouter une chaîne</button>
+  <select id="per" style="width:auto;margin:0" aria-label="Période">
+    <option value="7">7 derniers jours</option><option value="28" selected>28 derniers jours</option><option value="90">90 derniers jours</option>
+  </select>
+  <a class="btn" href="https://studio.youtube.com" target="_blank" rel="noopener">YouTube Studio</a>
+</div>
+<div id="msg" class="err"></div>
+<div class="totals">
+  <div class="tot"><b id="tV">0</b><span>Vues (période)</span></div>
+  <div class="tot"><b id="tS">0</b><span>Abonnés gagnés</span></div>
+  <div class="tot"><b id="tR">0</b><span>Revenus</span></div>
+</div>
+<div id="charts"></div>
+<h2>Chaînes</h2>
+<div id="list"><p class="mute">Aucune chaîne connectée. Appuie sur « Ajouter une chaîne ».</p></div>
+
+<h2>Envoyer une vidéo</h2>
+<div class="card">
+  <label for="upc">Chaîne</label><select id="upc"></select>
+  <label for="upt">Titre</label><input id="upt" maxlength="100">
+  <label for="upd">Description</label><textarea id="upd" rows="3"></textarea>
+  <label for="upp">Visibilité</label>
+  <select id="upp"><option value="private">Privée</option><option value="unlisted">Non répertoriée</option><option value="public">Publique</option></select>
+  <label for="upf">Fichier vidéo</label><input id="upf" type="file" accept="video/*">
+  <button class="main" id="upb">Envoyer</button>
+  <div id="ups" class="mute" style="margin-top:8px"></div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+// 1) Colle ici ton ID client OAuth (Google Cloud, type « Application Web »)
+var CLIENT_ID='456110482616-jas3rm75jsti0puk34ge57r9j10gp7m7.apps.googleusercontent.com';
+var SCOPES=['https://www.googleapis.com/auth/youtube.readonly','https://www.googleapis.com/auth/yt-analytics.readonly','https://www.googleapis.com/auth/yt-analytics-monetary.readonly','https://www.googleapis.com/auth/youtube.upload'].join(' ');
+var COLORS=['#e0312b','#2f7de1','#f2a900','#1fa971','#8a4fd3','#e2599b','#17a3b8','#7a8a99'];
+var chans=[],tc=null;
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function fmt(x){return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(x)}
+function msg(t){$('msg').textContent=t||''}
+
+function connect(){
+  if(CLIENT_ID.indexOf('COLLE')===0){msg('Ajoute d’abord ton ID client dans le fichier (voir le guide).');return}
+  if(!window.google||!google.accounts){msg('Google n’est pas encore chargé. Réessaie dans un instant.');return}
+  if(!tc){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,prompt:'select_account',callback:function(r){
+    if(r.error){msg('Connexion refusée : '+r.error);return}
+    addChannel(r.access_token)}})}
+  tc.requestAccessToken();
+}
+async function g(url,token){return fetch(url,{headers:{Authorization:'Bearer '+token}})}
+
+async function addChannel(token){
+  msg('');
+  try{
+    var r=await g('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true',token);
+    var j=await r.json();
+    if(!r.ok){msg('Erreur YouTube : '+(j.error&&j.error.message||r.status));return}
+    if(!j.items||!j.items.length){msg('Aucune chaîne trouvée sur ce compte.');return}
+    var it=j.items[0],c={id:it.id,title:it.snippet.title,token:token,subs:Number(it.statistics.subscriberCount||0),all:Number(it.statistics.viewCount||0),vids:Number(it.statistics.videoCount||0)};
+    var k=chans.findIndex(function(x){return x.id===c.id});
+    if(k>=0)chans[k]=c;else chans.push(c);
+    await stats(c);render();
+  }catch(e){msg('Problème réseau. Réessaie.')}
+}
+function ymd(d){return d.toISOString().slice(0,10)}
+async function stats(c){
+  var end=new Date(),st=new Date(Date.now()-Number($('per').value)*864e5);
+  var base='https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate='+ymd(st)+'&endDate='+ymd(end)+'&metrics=';
+  c.err='';c.revOk=true;
+  try{
+    var r=await g(base+'views,subscribersGained,estimatedRevenue',c.token);
+    if(!r.ok){c.revOk=false;r=await g(base+'views,subscribersGained',c.token)}
+    if(r.status===401){c.err='Session expirée : reconnecte cette chaîne.';return}
+    var j=await r.json();
+    if(!r.ok){c.err=(j.error&&j.error.message)||'Stats indisponibles';return}
+    var row=(j.rows&&j.rows[0])||[];
+    c.views=row[0]||0;c.gain=row[1]||0;c.rev=c.revOk?(row[2]||0):0;
+  }catch(e){c.err='Problème réseau'}
+}
+function chart(title,key,unit){
+  var box=el('div');box.appendChild(el('h2','',title));
+  var tot=chans.reduce(function(a,c){return a+(c[key]||0)},0),bar=el('div','bar');
+  chans.forEach(function(c,i){var b=el('i');b.style.width=(tot?(c[key]||0)/tot*100:0)+'%';b.style.background=COLORS[i%8];bar.appendChild(b)});
+  box.appendChild(bar);
+  chans.forEach(function(c,i){var r=el('div','row'),d=el('span','dot');d.style.background=COLORS[i%8];
+    r.appendChild(d);r.appendChild(el('span','n',c.title));r.appendChild(el('span','mute',fmt(c[key]||0)+unit));
+    r.appendChild(el('span','p',(tot?(c[key]||0)/tot*100:0).toFixed(1).replace('.',',')+' %'));box.appendChild(r)});
+  return box}
+function render(){
+  var T={v:0,s:0,r:0};chans.forEach(function(c){T.v+=c.views||0;T.s+=c.gain||0;T.r+=c.rev||0});
+  $('tV').textContent=fmt(T.v);$('tS').textContent=fmt(T.s);$('tR').textContent=fmt(T.r);
+  var ch=$('charts');ch.textContent='';
+  if(chans.length){ch.appendChild(chart('Part des vues','views',''));ch.appendChild(chart('Part des abonnés gagnés','gain',''));ch.appendChild(chart('Part des revenus','rev',''))}
+  var l=$('list');l.textContent='';
+  if(!chans.length)l.appendChild(el('p','mute','Aucune chaîne connectée. Appuie sur « Ajouter une chaîne ».'));
+  var up=$('upc');up.textContent='';
+  chans.forEach(function(c,i){
+    var o=el('option','',c.title);o.value=i;up.appendChild(o);
+    var d=el('div','card');d.appendChild(el('b','',c.title));
+    d.appendChild(el('div','mute',fmt(c.subs)+' abonnés · '+fmt(c.all)+' vues au total · '+fmt(c.vids)+' vidéos'));
+    if(!c.revOk)d.appendChild(el('div','mute','Revenus indisponibles (chaîne non monétisée ou accès refusé).'));
+    if(c.err)d.appendChild(el('div','err',c.err));
+    var a=el('div','acts');
+    var s=el('a','btn','Studio');s.href='https://studio.youtube.com/channel/'+encodeURIComponent(c.id);s.target='_blank';s.rel='noopener';a.appendChild(s);
+    var rc=el('button','','Reconnecter');rc.onclick=connect;a.appendChild(rc);
+    var rm=el('button','','Retirer');rm.onclick=function(){chans.splice(i,1);render()};a.appendChild(rm);
+    d.appendChild(a);l.appendChild(d)});
+}
+$('add').onclick=connect;
+$('per').onchange=async function(){await Promise.all(chans.map(stats));render()};
+
+$('upb').onclick=async function(){
+  var c=chans[$('upc').value],f=$('upf').files[0],t=$('upt').value.trim(),s=$('ups');
+  if(!c){s.textContent='Connecte d’abord une chaîne.';return}
+  if(!f||!t){s.textContent='Choisis un fichier et écris un titre.';return}
+  s.textContent='Préparation…';
+  try{
+    var r=await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',{method:'POST',
+      headers:{Authorization:'Bearer '+c.token,'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':f.type||'video/*'},
+      body:JSON.stringify({snippet:{title:t,description:$('upd').value},status:{privacyStatus:$('upp').value}})});
+    if(!r.ok){s.textContent='Refusé par YouTube ('+r.status+'). Reconnecte la chaîne.';return}
+    var loc=r.headers.get('Location');
+    var x=new XMLHttpRequest();x.open('PUT',loc);x.setRequestHeader('Content-Type',f.type||'video/*');
+    x.upload.onprogress=function(e){if(e.lengthComputable)s.textContent='Envoi : '+Math.round(e.loaded/e.total*100)+' %'};
+    x.onload=function(){s.textContent=(x.status===200||x.status===201)?'Vidéo envoyée. Vérifie-la dans YouTube Studio.':'Échec de l’envoi ('+x.status+').'};
+    x.onerror=function(){s.textContent='Échec de l’envoi (réseau).'};
+    x.send(f);
+  }catch(e){s.textContent='Échec de l’envoi.'}
+};
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>
