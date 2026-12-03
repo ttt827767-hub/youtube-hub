@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouTube Hub</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e0312b">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--ink:#1b1d24;--mute:#6b6f7b;--line:#e3e0d8;--acc:#e0312b;--up:#188a54;--dn:#d23a32;box-sizing:border-box}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--card:#1d2028;--ink:#f1f1f4;--mute:#9a9eab;--line:#2b2f3a;--acc:#ff5a52;--up:#46d08b;--dn:#ff7a72}}
+:root[data-theme="dark"]{--bg:#14161c;--card:#1d2028;--ink:#f1f1f4;--mute:#9a9eab;--line:#2b2f3a;--acc:#ff5a52;--up:#46d08b;--dn:#ff7a72}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 system-ui,sans-serif;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px calc(env(safe-area-inset-bottom,0px) + 92px);max-width:680px;margin-inline:auto}
+header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+header h1{font-size:22px;margin:0;flex:1}
+h2{font-size:16px;margin:22px 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.card,.tot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.tot{padding:12px 10px;margin:0}.tot b{display:block;font-size:20px;overflow-wrap:anywhere}.tot span{font-size:12px;color:var(--mute);display:block}
+.d{font-size:12px;font-weight:600}.d.u{color:var(--up)}.d.n{color:var(--dn)}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--line)}.bar i{display:block;height:100%}
+.row{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}.n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p{font-weight:600;min-width:56px;text-align:right}
+button,.btn,select,input,textarea{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);border-radius:12px;background:var(--card);padding:11px 14px;min-height:46px}
+button,.btn{font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm,.btn.sm{min-height:40px;padding:8px 12px;font-size:14px}
+input,textarea,select{width:100%;margin-bottom:10px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;font-size:14px}.stats b{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;border:0;border-radius:0;background:none;flex-direction:column;gap:2px;font-size:11px;font-weight:600;color:var(--mute);min-height:60px;padding:6px 2px}
+nav button span{font-size:20px;line-height:1}nav button.on{color:var(--acc)}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 72px);background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:14px;display:none;z-index:6}
+.vid{display:flex;gap:8px;padding:7px 0;font-size:14px;border-top:1px solid var(--line)}.vid a{color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lk{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;align-items:center;justify-content:center;padding:20px}#lk .card{width:100%;max-width:360px}body.locked header,body.locked main,body.locked nav,body.locked #per{display:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>YouTube Hub</h1>
+  <button class="sm" id="rf" aria-label="Actualiser">⟳</button>
+  <button class="sm main" id="ad" aria-label="Ajouter une chaîne">＋</button>
+</header>
+<select id="per" aria-label="Période">
+  <option value="7">7 derniers jours</option><option value="28">28 derniers jours</option><option value="90">90 derniers jours</option><option value="365">12 derniers mois</option>
+</select>
+<main id="main"></main>
+<div id="lk"></div>
+<div id="toast" role="status"></div>
+<nav id="nav">
+  <button data-t="home"><span>📊</span>Accueil</button>
+  <button data-t="chans"><span>📺</span>Chaînes</button>
+  <button data-t="vids"><span>🔥</span>Vidéos</button>
+  <button data-t="up"><span>⬆️</span>Envoyer</button>
+  <button data-t="set"><span>⚙️</span>Réglages</button>
+</nav>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+var CLIENT_ID='456110482616-jas3rm75jsti0puk34ge57r9j10gp7m7.apps.googleusercontent.com';
+var SCOPES=['https://www.googleapis.com/auth/youtube.readonly','https://www.googleapis.com/auth/yt-analytics.readonly','https://www.googleapis.com/auth/yt-analytics-monetary.readonly','https://www.googleapis.com/auth/youtube.upload'].join(' ');
+var COLORS=['#e0312b','#2f7de1','#f2a900','#1fa971','#8a4fd3','#e2599b','#17a3b8','#7a8a99'];
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function ld(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v||d}catch(e){return d}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function defS(){return {theme:'auto',cur:'$',hideRev:false,show:{v:1,s:1,r:1},per:28,sort:'views',goals:{},lockMin:5}}
+var S=defS(),chans=[],tc=null,tab='home',KEY=null,lastAct=Date.now();
+function b64(u){var s='';u.forEach(function(x){s+=String.fromCharCode(x)});return btoa(s)}
+function unb(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+async function dk(pin,salt){var k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function enc(o,k){var iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k||KEY,new TextEncoder().encode(JSON.stringify(o)));return b64(iv)+'.'+b64(new Uint8Array(ct))}
+async function dec(s,k){var p=s.split('.'),pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(p[0])},k,unb(p[1]));return JSON.parse(new TextDecoder().decode(pt))}
+function persist(){if(!KEY)return Promise.resolve();return enc({S:S,C:chans}).then(function(t){try{localStorage.setItem('yth-e',t)}catch(e){}})}
+function saveS(){persist()}function saveC(){persist()}
+function wipe(){try{['yth-s','yth-c','yth-e','yth-salt','yth-f'].forEach(function(k){localStorage.removeItem(k)})}catch(e){}location.reload()}
+function afterUnlock(){document.body.classList.remove('locked');$('lk').style.display='none';lastAct=Date.now();$('per').value=String(S.per);theme();render()}
+function lock(){KEY=null;chans=[];S=defS();$('main').textContent='';toast('');lockUI('unlock')}
+async function tryUnlock(pin,er,b){
+  var f=ld('yth-f',{n:0,u:0}),w=f.u-Date.now();
+  if(w>0){er.textContent='Trop d’essais. Réessaie dans '+Math.ceil(w/1000)+' s.';return}
+  b.disabled=true;
+  try{var k=await dk(pin,unb(localStorage.getItem('yth-salt'))),d=await dec(localStorage.getItem('yth-e'),k);
+    KEY=k;sv('yth-f',{n:0,u:0});S=Object.assign(defS(),d.S);chans=d.C||[];afterUnlock()}
+  catch(e){f.n++;if(f.n>=3)f.u=Date.now()+Math.min(900,30*Math.pow(2,f.n-3))*1000;sv('yth-f',f);er.textContent='Code incorrect.'}
+  b.disabled=false}
+async function doSetup(p,q,er){
+  if(!/^\d{4,12}$/.test(p)){er.textContent='Le code doit faire 4 à 12 chiffres.';return}
+  if(p!==q){er.textContent='Les deux codes sont différents.';return}
+  var salt=crypto.getRandomValues(new Uint8Array(16));KEY=await dk(p,salt);localStorage.setItem('yth-salt',b64(salt));
+  S=defS();chans=[];var os=ld('yth-s',null),oc=ld('yth-c',null);
+  if(os)S=Object.assign(S,os);if(oc)chans=oc.map(function(c){c.token=null;return c});
+  try{localStorage.removeItem('yth-s');localStorage.removeItem('yth-c')}catch(e){}
+  await persist();afterUnlock()}
+function lockUI(mode){
+  document.body.classList.add('locked');var L=$('lk');L.textContent='';L.style.display='flex';
+  var c=el('div','card'),su=mode==='setup';c.appendChild(el('h2','',su?'Crée ton code':'YouTube Hub verrouillé'));
+  c.appendChild(el('p','mute',su?'Choisis un code de 4 à 12 chiffres (6 ou plus, c’est mieux). Il protège tes données sur cet appareil.':'Entre ton code pour continuer.'));
+  var p1=el('input');p1.type='password';p1.inputMode='numeric';p1.autocomplete='off';p1.placeholder='Code';c.appendChild(p1);
+  var p2=null;if(su){p2=el('input');p2.type='password';p2.inputMode='numeric';p2.autocomplete='off';p2.placeholder='Confirme le code';c.appendChild(p2)}
+  var er=el('div','d n'),b=el('button','main',su?'Créer le code':'Déverrouiller');b.style.width='100%';
+  var go=function(){er.textContent='';su?doSetup(p1.value,p2.value,er):tryUnlock(p1.value,er,b)};
+  b.onclick=go;(p2||p1).onkeydown=function(e){if(e.key==='Enter')go()};
+  c.appendChild(b);c.appendChild(er);
+  if(!su){var fg=el('button','sm','Code oublié ? Tout effacer');fg.style.marginTop='12px';fg.onclick=function(){if(confirm('Cela efface toutes les données enregistrées sur cet appareil. Continuer ?'))wipe()};c.appendChild(fg)}
+  L.appendChild(c);p1.focus()}
+['touchstart','click','keydown'].forEach(function(t){document.addEventListener(t,function(){lastAct=Date.now()},{passive:true})});
+function chk(){if(KEY&&S.lockMin&&Date.now()-lastAct>S.lockMin*60000)lock()}
+setInterval(chk,15000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});
+function startup(){
+  if(!window.crypto||!crypto.subtle){document.body.textContent='Navigateur non compatible avec le verrouillage.';return}
+  lockUI(localStorage.getItem('yth-e')?'unlock':'setup')}
+function theme(){if(S.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',S.theme)}
+function fmt(x){return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(x||0)}
+function money(x){return S.hideRev?'••••':fmt(x)+' '+S.cur}
+function live(c){return c.token&&c.exp>Date.now()}
+var tt;function toast(t){var e=$('toast');e.textContent=t;e.style.display=t?'block':'none';clearTimeout(tt);if(t)tt=setTimeout(function(){e.style.display='none'},4500)}
+function dl(a,b){var s=el('span','d');if(!b){if(a){s.textContent='nouveau';s.className='d u'}return s}var p=(a-b)/b*100;s.textContent=(p>=0?'+':'')+p.toFixed(0)+' % vs avant';s.className='d '+(p>=0?'u':'n');return s}
+function ymd(d){return d.toISOString().slice(0,10)}
+
+function connect(){
+  if(!window.google||!google.accounts){toast('Google n’est pas encore chargé. Réessaie dans un instant.');return}
+  if(!tc){tc=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,prompt:'select_account',callback:function(r){
+    if(r.error){toast('Connexion refusée : '+r.error);return}addChannel(r.access_token)}})}
+  tc.requestAccessToken();
+}
+function g(url,token,o){o=o||{};o.headers=Object.assign({Authorization:'Bearer '+token},o.headers||{});return fetch(url,o)}
+async function base(c){
+  var r=await g('https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true',c.token);
+  var j=await r.json();if(!r.ok||!j.items||!j.items.length)return false;
+  var it=j.items[0];c.id=it.id;c.title=it.snippet.title;c.subs=Number(it.statistics.subscriberCount||0);c.all=Number(it.statistics.viewCount||0);c.vids=Number(it.statistics.videoCount||0);return true}
+async function addChannel(token){
+  toast('Connexion…');
+  try{
+    var c={token:token,exp:Date.now()+3500e3};
+    if(!(await base(c))){toast('Aucune chaîne trouvée sur ce compte.');return}
+    var k=chans.findIndex(function(x){return x.id===c.id});
+    if(k>=0)chans[k]=Object.assign(chans[k],c);else chans.push(c);
+    c=chans[k>=0?k:chans.length-1];await stats(c);saveC();toast('');render();
+  }catch(e){toast('Problème réseau. Réessaie.')}
+}
+async function rep(c,st,en,m,x){return g('https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate='+ymd(st)+'&endDate='+ymd(en)+'&metrics='+m+(x||''),c.token)}
+async function stats(c){
+  if(!live(c))return;
+  var n=Number(S.per),en=new Date(),st=new Date(Date.now()-n*864e5),pe=new Date(st.getTime()-864e5),ps=new Date(pe.getTime()-(n-1)*864e5);
+  c.err='';
+  try{
+    await base(c);
+    var m='views,subscribersGained,estimatedRevenue',r=await rep(c,st,en,m);c.revOk=true;
+    if(!r.ok){c.revOk=false;m='views,subscribersGained';r=await rep(c,st,en,m)}
+    if(r.status===401){c.token=null;c.err='Session expirée : reconnecte cette chaîne.';return}
+    var j=await r.json();if(!r.ok){c.err=(j.error&&j.error.message)||'Stats indisponibles';return}
+    var w=(j.rows&&j.rows[0])||[];c.views=w[0]||0;c.gain=w[1]||0;c.rev=c.revOk?(w[2]||0):0;
+    var r2=await rep(c,ps,pe,m),j2=await r2.json(),w2=(r2.ok&&j2.rows&&j2.rows[0])||[];
+    c.pv=w2[0]||0;c.pg=w2[1]||0;c.pr=c.revOk?(w2[2]||0):0;c.at=Date.now();c.per=n;
+  }catch(e){c.err='Problème réseau'}
+}
+async function refreshAll(){
+  var l=chans.filter(live);
+  if(!l.length){toast(chans.length?'Reconnecte tes chaînes pour actualiser.':'Ajoute d’abord une chaîne.');return}
+  toast('Actualisation…');await Promise.all(l.map(stats));saveC();toast('Données à jour.');render();
+}
+
+function total(k){return chans.reduce(function(a,c){return a+(c[k]||0)},0)}
+function chart(title,key,rev){
+  var box=el('div');box.appendChild(el('h2','',title));
+  var tot=total(key),bar=el('div','bar');
+  chans.forEach(function(c,i){var b=el('i');b.style.width=(tot?(c[key]||0)/tot*100:0)+'%';b.style.background=COLORS[i%8];bar.appendChild(b)});
+  box.appendChild(bar);
+  chans.forEach(function(c,i){var r=el('div','row'),d=el('span','dot');d.style.background=COLORS[i%8];
+    r.appendChild(d);r.appendChild(el('span','n',c.title));r.appendChild(el('span','mute',rev?money(c[key]):fmt(c[key])));
+    r.appendChild(el('span','p',(tot?(c[key]||0)/tot*100:0).toFixed(1).replace('.',',')+' %'));box.appendChild(r)});
+  return box}
+
+function vHome(m){
+  if(!chans.length){var c=el('div','card');c.appendChild(el('b','','Bienvenue'));c.appendChild(el('p','mute','Connecte ta première chaîne pour voir tes stats, tes parts et tes totaux.'));
+    var b=el('button','main','Ajouter une chaîne');b.onclick=connect;c.appendChild(b);m.appendChild(c);return}
+  if(chans.some(function(c){return !live(c)})){var bn=el('div','card');bn.appendChild(el('b','','Session Google expirée'));bn.appendChild(el('p','mute','Tes derniers chiffres restent affichés. Reconnecte-toi pour les actualiser.'));var rb=el('button','main','Reconnecter');rb.onclick=connect;bn.appendChild(rb);m.appendChild(bn)}
+  var t=el('div','totals'),defs=[['views','pv','Vues',0],['gain','pg','Abonnés gagnés',0],['rev','pr','Revenus',1]];
+  defs.forEach(function(d){var x=el('div','tot');x.appendChild(el('b','',d[3]?money(total(d[0])):fmt(total(d[0]))));x.appendChild(el('span','',d[2]));
+    if(!(d[3]&&S.hideRev))x.appendChild(dl(total(d[0]),total(d[1])));t.appendChild(x)});
+  m.appendChild(t);
+  if(S.show.v)m.appendChild(chart('Part des vues','views'));
+  if(S.show.s)m.appendChild(chart('Part des abonnés gagnés','gain'));
+  if(S.show.r&&!S.hideRev)m.appendChild(chart('Part des revenus','rev',1));
+}
+function vChans(m){
+  if(!chans.length){m.appendChild(el('p','mute','Aucune chaîne connectée.'));return}
+  var so=el('select');so.setAttribute('aria-label','Trier');
+  [['views','Trier : vues'],['gain','Trier : abonnés gagnés'],['subs','Trier : abonnés'],['rev','Trier : revenus']].forEach(function(o){var op=el('option','',o[1]);op.value=o[0];so.appendChild(op)});
+  so.value=S.sort;so.onchange=function(){S.sort=so.value;saveS();render()};m.appendChild(so);
+  chans.slice().sort(function(a,b){return (b[S.sort]||0)-(a[S.sort]||0)}).forEach(function(c){
+    var d=el('div','card'),i=chans.indexOf(c);
+    var h=el('div','row');var dt=el('span','dot');dt.style.background=COLORS[i%8];h.appendChild(dt);h.appendChild(el('b','n',c.title));d.appendChild(h);
+    d.appendChild(el('div','mute',fmt(c.subs)+' abonnés · '+fmt(c.all)+' vues au total · '+fmt(c.vids)+' vidéos'));
+    if(!live(c))d.appendChild(el('div','mute',c.at?'Hors connexion · données du '+new Date(c.at).toLocaleString('fr-FR'):'À reconnecter'));
+    if(c.at){var s=el('div','stats');[['Vues',fmt(c.views),c.views,c.pv],['Abonnés +',fmt(c.gain),c.gain,c.pg],['Revenus',money(c.rev),c.rev,c.pr]].forEach(function(x,k){
+      var q=el('div');q.appendChild(el('span','mute',x[0]));q.appendChild(el('b','',x[1]));if(!(k===2&&S.hideRev))q.appendChild(dl(x[2],x[3]));s.appendChild(q)});d.appendChild(s);
+      if(!c.revOk&&!S.hideRev)d.appendChild(el('div','mute','Revenus indisponibles (chaîne non monétisée).'))}
+    if(c.err)d.appendChild(el('div','d n',c.err));
+    var gl=el('label','','Objectif d’abonnés');d.appendChild(gl);
+    var gi=el('input');gi.type='number';gi.min='0';gi.inputMode='numeric';gi.placeholder='Ex. 1000';gi.value=S.goals[c.id]||'';
+    gi.oninput=function(){S.goals[c.id]=Number(gi.value)||0;saveS();pb()};d.appendChild(gi);
+    var bar=el('div','bar'),bi=el('i');bar.appendChild(bi);var gt=el('div','mute');d.appendChild(bar);d.appendChild(gt);
+    function pb(){var go=S.goals[c.id]||0,p=go?Math.min(100,(c.subs||0)/go*100):0;bi.style.width=p+'%';bi.style.background=COLORS[i%8];gt.textContent=go?p.toFixed(1).replace('.',',')+' % de l’objectif ('+fmt(c.subs)+' / '+fmt(go)+')':'Aucun objectif défini'}pb();
+    var a=el('div','acts'),id=encodeURIComponent(c.id||'');
+    [['Studio','https://studio.youtube.com/channel/'+id],['Analytics','https://studio.youtube.com/channel/'+id+'/analytics'],['Contenu','https://studio.youtube.com/channel/'+id+'/videos'],['Commentaires','https://studio.youtube.com/channel/'+id+'/comments'],['Ma chaîne','https://www.youtube.com/channel/'+id]].forEach(function(l){
+      var k=el('a','btn sm',l[0]);k.href=l[1];k.target='_blank';k.rel='noopener';a.appendChild(k)});
+    var rc=el('button','sm','Reconnecter');rc.onclick=connect;a.appendChild(rc);
+    var rm=el('button','sm','Retirer');rm.onclick=function(){if(confirm('Retirer cette chaîne de l’appli ?')){chans.splice(chans.indexOf(c),1);saveC();render()}};a.appendChild(rm);
+    d.appendChild(a);m.appendChild(d)});
+}
+function vVids(m){
+  m.appendChild(el('p','mute','Les meilleures vidéos de chaque chaîne sur la période choisie.'));
+  var out=el('div'),b=el('button','main','Charger les meilleures vidéos');b.style.width='100%';m.appendChild(b);m.appendChild(out);
+  b.onclick=async function(){
+    var l=chans.filter(live);out.textContent='';if(!l.length){toast('Connecte d’abord une chaîne.');return}
+    b.textContent='Chargement…';
+    for(var c of l){
+      var card=el('div','card');card.appendChild(el('b','',c.title));out.appendChild(card);
+      try{
+        var en=new Date(),st=new Date(Date.now()-Number(S.per)*864e5);
+        var r=await rep(c,st,en,'views','&dimensions=video&sort=-views&maxResults=8');var j=await r.json();
+        if(!r.ok||!j.rows||!j.rows.length){card.appendChild(el('div','mute','Aucune donnée.'));continue}
+        var ids=j.rows.map(function(x){return x[0]}).join(',');
+        var r2=await g('https://www.googleapis.com/youtube/v3/videos?part=snippet&id='+ids,c.token),j2=await r2.json(),T={};
+        (j2.items||[]).forEach(function(v){T[v.id]=v.snippet.title});
+        j.rows.forEach(function(x,k){var v=el('div','vid'),a=el('a','',(k+1)+'. '+(T[x[0]]||x[0]));a.href='https://www.youtube.com/watch?v='+encodeURIComponent(x[0]);a.target='_blank';a.rel='noopener';
+          v.appendChild(a);v.appendChild(el('b','',fmt(x[1])));card.appendChild(v)});
+      }catch(e){card.appendChild(el('div','d n','Erreur de chargement.'))}
+    }
+    b.textContent='Recharger';
+  };
+}
+function fld(m,lbl,node){var l=el('label','',lbl);m.appendChild(l);m.appendChild(node)}
+function vUp(m){
+  var card=el('div','card'),sel=el('select');
+  chans.forEach(function(c,i){var o=el('option','',c.title);o.value=i;sel.appendChild(o)});
+  var ti=el('input');ti.maxLength=100;var de=el('textarea');de.rows=4;var tg=el('input');tg.placeholder='mot1, mot2, mot3';
+  var pr=el('select');[['private','Privée'],['unlisted','Non répertoriée'],['public','Publique']].forEach(function(o){var op=el('option','',o[1]);op.value=o[0];pr.appendChild(op)});
+  var sc=el('input');sc.type='datetime-local';var fi=el('input');fi.type='file';fi.accept='video/*';
+  fld(card,'Chaîne',sel);fld(card,'Titre',ti);fld(card,'Description',de);fld(card,'Mots-clés (séparés par des virgules)',tg);fld(card,'Visibilité',pr);
+  fld(card,'Programmer la publication (optionnel, la vidéo reste privée jusque-là)',sc);
+  var kl=el('div','line');kl.appendChild(el('span','','Contenu destiné aux enfants'));var kk=el('input');kk.type='checkbox';kl.appendChild(kk);card.appendChild(kl);
+  fld(card,'Fichier vidéo',fi);
+  var b=el('button','main','Envoyer');b.style.width='100%';var s=el('div','mute');s.style.marginTop='8px';card.appendChild(b);card.appendChild(s);m.appendChild(card);
+  b.onclick=async function(){
+    var c=chans[sel.value],f=fi.files[0],t=ti.value.trim();
+    if(!c){s.textContent='Connecte d’abord une chaîne.';return}
+    if(!live(c)){s.textContent='Session expirée : reconnecte cette chaîne.';return}
+    if(!f||!t){s.textContent='Choisis un fichier et écris un titre.';return}
+    var st={privacyStatus:pr.value,selfDeclaredMadeForKids:kk.checked};
+    if(sc.value){st.privacyStatus='private';st.publishAt=new Date(sc.value).toISOString()}
+    var tags=tg.value.split(',').map(function(x){return x.trim()}).filter(Boolean);
+    s.textContent='Préparation…';
+    try{
+      var r=await g('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',c.token,{method:'POST',
+        headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':f.type||'video/*'},
+        body:JSON.stringify({snippet:{title:t,description:de.value,tags:tags},status:st})});
+      if(!r.ok){s.textContent='Refusé par YouTube ('+r.status+'). Reconnecte la chaîne.';return}
+      var x=new XMLHttpRequest();x.open('PUT',r.headers.get('Location'));x.setRequestHeader('Content-Type',f.type||'video/*');
+      x.upload.onprogress=function(e){if(e.lengthComputable)s.textContent='Envoi : '+Math.round(e.loaded/e.total*100)+' %'};
+      x.onload=function(){s.textContent=(x.status===200||x.status===201)?'Vidéo envoyée. Vérifie-la dans YouTube Studio.':'Échec de l’envoi ('+x.status+').'};
+      x.onerror=function(){s.textContent='Échec de l’envoi (réseau).'};x.send(f);
+    }catch(e){s.textContent='Échec de l’envoi.'}
+  };
+}
+function toggle(m,lbl,val,fn){var l=el('div','line');l.appendChild(el('span','',lbl));var k=el('input');k.type='checkbox';k.checked=!!val;k.onchange=function(){fn(k.checked)};l.appendChild(k);m.appendChild(l)}
+function vSet(m){
+  var sc=el('div','card');sc.appendChild(el('b','','Sécurité'));var lm=el('select');
+  [[1,'1 minute'],[5,'5 minutes'],[15,'15 minutes'],[30,'30 minutes'],[0,'Jamais']].forEach(function(o){var op=el('option','',o[1]);op.value=String(o[0]);lm.appendChild(op)});
+  lm.value=String(S.lockMin);lm.onchange=function(){S.lockMin=Number(lm.value);saveS()};
+  var l0=el('label','','Verrouiller après inactivité');l0.style.marginTop='10px';sc.appendChild(l0);sc.appendChild(lm);
+  var a0=el('div','acts'),lk=el('button','','Verrouiller maintenant');lk.onclick=lock;
+  var cc=el('button','','Changer le code');cc.onclick=async function(){
+    var p=prompt('Nouveau code (4 à 12 chiffres)');if(p===null)return;if(!/^\d{4,12}$/.test(p)){toast('Code invalide.');return}
+    if(prompt('Confirme le nouveau code')!==p){toast('Les codes sont différents.');return}
+    var salt=crypto.getRandomValues(new Uint8Array(16));KEY=await dk(p,salt);localStorage.setItem('yth-salt',b64(salt));await persist();toast('Code changé.')};
+  a0.appendChild(lk);a0.appendChild(cc);sc.appendChild(a0);m.appendChild(sc);
+  var c=el('div','card');
+  var th=el('select');[['auto','Automatique'],['light','Clair'],['dark','Sombre']].forEach(function(o){var op=el('option','',o[1]);op.value=o[0];th.appendChild(op)});
+  th.value=S.theme;th.onchange=function(){S.theme=th.value;saveS();theme()};fld(c,'Thème',th);
+  var cu=el('input');cu.maxLength=4;cu.value=S.cur;cu.oninput=function(){S.cur=cu.value;saveS()};fld(c,'Symbole de la devise',cu);
+  toggle(c,'Masquer les revenus (si tu prêtes ton téléphone)',S.hideRev,function(v){S.hideRev=v;saveS()});
+  m.appendChild(c);
+  var c2=el('div','card');c2.appendChild(el('b','','Graphiques de l’accueil'));
+  [['v','Part des vues'],['s','Part des abonnés gagnés'],['r','Part des revenus']].forEach(function(o){toggle(c2,o[1],S.show[o[0]],function(v){S.show[o[0]]=v?1:0;saveS()})});
+  m.appendChild(c2);
+  var c3=el('div','card');c3.appendChild(el('b','','Outils'));var a=el('div','acts');
+  var ex=el('button','','Exporter en CSV');ex.onclick=function(){
+    var s='chaine;vues;abonnes_gagnes;revenus;abonnes;vues_totales\n'+chans.map(function(c){return [c.title,c.views||0,c.gain||0,S.hideRev?'':(c.rev||0),c.subs||0,c.all||0].join(';')}).join('\n');
+    var u=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/csv'})),l=el('a');l.href=u;l.download='youtube-hub.csv';document.body.appendChild(l);l.click();l.remove();toast('CSV exporté.')};
+  var cp=el('button','','Copier le résumé');cp.onclick=function(){
+    var s='YouTube Hub · '+S.per+' jours\nVues : '+fmt(total('views'))+'\nAbonnés gagnés : '+fmt(total('gain'))+(S.hideRev?'':'\nRevenus : '+fmt(total('rev'))+' '+S.cur)+'\n'+chans.map(function(c){return '- '+c.title+' : '+fmt(c.views)+' vues, +'+fmt(c.gain)+' abonnés'}).join('\n');
+    (navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){toast('Résumé copié.')},function(){toast('Copie impossible sur ce navigateur.')})};
+  var cl=el('button','','Effacer les données');cl.onclick=function(){if(confirm('Effacer toutes les données et le code de cet appareil ?'))wipe()};
+  a.appendChild(ex);a.appendChild(cp);a.appendChild(cl);c3.appendChild(a);m.appendChild(c3);
+  m.appendChild(el('p','mute','Les connexions Google durent environ 1 heure. Tes chiffres et tes réglages restent enregistrés (chiffrés par ton code), mais il faut te reconnecter pour les actualiser.'));
+}
+function render(){
+  var m=$('main');m.textContent='';
+  ({home:vHome,chans:vChans,vids:vVids,up:vUp,set:vSet})[tab](m);
+  Array.prototype.forEach.call($('nav').children,function(b){b.classList.toggle('on',b.dataset.t===tab)});
+}
+Array.prototype.forEach.call($('nav').children,function(b){b.onclick=function(){tab=b.dataset.t;render();window.scrollTo(0,0)}});
+$('ad').onclick=connect;$('rf').onclick=refreshAll;
+$('per').onchange=function(){S.per=Number($('per').value);saveS();refreshAll()};
+theme();startup();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>
