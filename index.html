@@ -52,7 +52,7 @@ header h1{font-size:21px;letter-spacing:-.02em}header button{min-width:48px;min-
 :root{color-scheme:light}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark}}:root[data-theme="dark"]{color-scheme:dark}
 #per{display:none}#chips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin:2px 0 12px}
 #chips button{border:0;background:none;min-height:42px;padding:4px;font-size:14px;color:var(--mute)}#chips button.on{background:var(--acc);color:#fff}
-body.locked #chips,body[data-tab=up] #chips,body[data-tab=set] #chips,body[data-tab=up] #rf,body[data-tab=set] #rf{display:none}
+body.locked #chips,body[data-tab=up] #chips,body[data-tab=set] #chips,body[data-tab=tools] #chips,body[data-tab=tools] #rf,body[data-tab=up] #rf,body[data-tab=set] #rf{display:none}
 .card,.tot{border-radius:18px}.tot b{font-size:24px;font-variant-numeric:tabular-nums}
 button:active,.btn:active{transform:scale(.97)}button:disabled{opacity:.55}
 nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;padding:0}
@@ -84,6 +84,7 @@ input[type=checkbox]{width:26px;height:26px;accent-color:var(--acc);flex:none}
   <button data-t="chans"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M10 10l5 2.5-5 2.5z"/></svg></i>Chaînes</button>
   <button data-t="vids"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></i>Vidéos</button>
   <button data-t="up"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></i>Envoyer</button>
+  <button data-t="tools"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/></svg></i>Outils</button>
   <button data-t="set"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></i>Réglages</button>
 </nav>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -506,8 +507,84 @@ function clean(o){var d=defS();if(!o||typeof o!=='object'||!o.goals)throw new Er
   if(['views','gain','subs','rev'].indexOf(o.sort)>=0)d.sort=o.sort;d.hideRev=!!o.hideRev;
   if(o.show)['v','s','r'].forEach(function(k){d.show[k]=o.show[k]?1:0});
   if(o.hist)Object.keys(o.hist).forEach(function(k){if(Array.isArray(o.hist[k]))d.hist[k]=o.hist[k].filter(function(x){return Array.isArray(x)&&/^\d{4}-\d\d-\d\d$/.test(x[0])&&isFinite(x[1])}).slice(-400)});
+  if(typeof o.cal==='string')d.cal=o.cal;d.awake=!!o.awake;if(Array.isArray(o.ideas))d.ideas=o.ideas.filter(function(x){return x&&typeof x.t==='string'}).slice(0,200).map(function(x){return {t:x.t.slice(0,200),ok:!!x.ok}});
   Object.keys(o.goals).forEach(function(k){d.goals[k]=Number(o.goals[k])||0});return d}
 function toggle(m,lbl,val,fn){var l=el('div','line');l.appendChild(el('span','',lbl));var k=el('input');k.type='checkbox';k.checked=!!val;k.onchange=function(){fn(k.checked)};l.appendChild(k);m.appendChild(l)}
+// Autorisations Drive et Agenda : demandées seulement au clic, jamais enregistrées
+var xt={};
+function extraToken(scope,fn){
+  var t=xt[scope];if(t&&t.exp>Date.now()){fn(t.v);return}
+  if(!window.google||!google.accounts){toast('Google n’est pas encore chargé. Réessaie.');return}
+  google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/'+scope,include_granted_scopes:false,prompt:'select_account',
+    callback:function(r){if(r.error||!KEY){toast('Autorisation refusée.');return}xt[scope]={v:r.access_token,exp:Date.now()+3000000};fn(r.access_token)},
+    error_callback:function(){toast('Fenêtre Google fermée ou bloquée.')}}).requestAccessToken()}
+async function api(url,token,o){var r=await g(url,token,o);if(!r.ok){var j=await r.json().catch(function(){return {}});throw new Error((j.error&&j.error.message)||('Erreur '+r.status))}return r.json()}
+function fail(e){toast('Échec : '+e.message)}
+var BK='youtube-hub-reglages.json';
+async function findBackup(t){var j=await api('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&orderBy=modifiedTime%20desc&fields=files(id,name,modifiedTime)',t);return (j.files||[]).filter(function(f){return f.name===BK})[0]}
+function driveSave(){extraToken('drive.appdata',async function(t){try{
+  var data=JSON.stringify(S),f=await findBackup(t);
+  if(!f)f=await api('https://www.googleapis.com/drive/v3/files',t,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:BK,parents:['appDataFolder']})});
+  await api('https://www.googleapis.com/upload/drive/v3/files/'+f.id+'?uploadType=media',t,{method:'PATCH',headers:{'Content-Type':'application/json'},body:data});
+  toast('Sauvegardé sur Google Drive.')}catch(e){fail(e)}})}
+function driveLoad(){extraToken('drive.appdata',async function(t){try{
+  var f=await findBackup(t);if(!f){toast('Aucune sauvegarde sur ce compte.');return}
+  if(!confirm('Remplacer tes réglages par la sauvegarde du '+new Date(f.modifiedTime).toLocaleString('fr-FR')+' ?'))return;
+  var o=await api('https://www.googleapis.com/drive/v3/files/'+f.id+'?alt=media',t);if(!KEY)return;
+  S=clean(o);saveS();theme();$('per').value=String(S.per);render();toast('Réglages restaurés.')}catch(e){fail(e)}})}
+function addReminder(title,when0,weekly){extraToken('calendar.app.created',async function(t){try{
+  var J={'Content-Type':'application/json'},tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  var make=async function(){var c=await api('https://www.googleapis.com/calendar/v3/calendars',t,{method:'POST',headers:J,body:JSON.stringify({summary:'YouTube Hub',timeZone:tz})});S.cal=c.id;saveS()};
+  var ev={summary:title,start:{dateTime:when0.toISOString(),timeZone:tz},end:{dateTime:new Date(when0.getTime()+18e5).toISOString(),timeZone:tz},reminders:{useDefault:false,overrides:[{method:'popup',minutes:30}]}};
+  if(weekly)ev.recurrence=['RRULE:FREQ=WEEKLY'];
+  var add=function(){return api('https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(S.cal)+'/events',t,{method:'POST',headers:J,body:JSON.stringify(ev)})};
+  if(!S.cal)await make();
+  try{await add()}catch(e){if(!/not found/i.test(e.message))throw e;await make();await add()}
+  toast('Rappel ajouté dans l’agenda « YouTube Hub ».')}catch(e){fail(e)}})}
+async function trends(box,cat){
+  var c=chans.filter(live)[0];if(!c){box.textContent='Reconnecte une chaîne.';return}
+  box.textContent='Chargement…';
+  try{var j=await api('https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=FR&maxResults=15'+(cat?'&videoCategoryId='+cat:''),c.token);
+    box.textContent='';(j.items||[]).forEach(function(v,k){var r=el('div','vid'),a=el('a','',(k+1)+'. '+v.snippet.title);a.href='https://www.youtube.com/watch?v='+encodeURIComponent(v.id);a.target='_blank';a.rel='noopener';r.appendChild(a);r.appendChild(el('span','p',fmt(Number(v.statistics.viewCount||0))));box.appendChild(r)})
+  }catch(e){box.textContent='Tendances indisponibles : '+e.message}}
+function tools(m){
+  var t=el('div','card');t.appendChild(el('b','','Tendances YouTube en France'));
+  var cat=options([['','Toutes'],['20','Jeux vidéo'],['24','Divertissement'],['10','Musique']]),tb=el('button','main','Voir les tendances'),box=el('div');tb.style.width='100%';
+  tb.onclick=function(){trends(box,cat.value)};t.appendChild(cat);t.appendChild(tb);t.appendChild(box);m.appendChild(t);
+  var d=el('div','card');d.appendChild(el('b','','Sauvegarde Google Drive'));d.appendChild(el('p','mute','Réglages, objectifs et suivi des abonnés. Choisis toujours le même compte Google.'));
+  var a=el('div','acts'),s=el('button','main','Sauvegarder'),l=el('button','','Restaurer');s.onclick=driveSave;l.onclick=driveLoad;a.appendChild(s);a.appendChild(l);d.appendChild(a);m.appendChild(d);
+  var r=el('div','card');r.appendChild(el('b','','Rappel de publication'));
+  var ti=el('input');ti.value='Publier une vidéo';ti.maxLength=100;var dt=el('input');dt.type='datetime-local';
+  var wl=el('div','line');wl.appendChild(el('span','','Répéter chaque semaine'));var wk=el('input');wk.type='checkbox';wl.appendChild(wk);
+  var ab=el('button','main','Ajouter à mon agenda');ab.style.width='100%';
+  ab.onclick=function(){var w=new Date(dt.value);if(!dt.value||w<=new Date()){toast('Choisis une date dans le futur.');return}addReminder(ti.value.trim()||'Publier une vidéo',w,wk.checked)};
+  fld(r,'Titre',ti);fld(r,'Date et heure',dt);r.appendChild(wl);r.appendChild(ab);m.appendChild(r)}
+function shareText(t){
+  var copy=function(){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copié. Colle-le dans ton appli d’IA.')},function(){toast('Copie impossible.')})};
+  if(navigator.share)navigator.share({text:t}).catch(function(e){if(e.name!=='AbortError')copy()});else copy()}
+function aiPrompt(kind,topic){
+  var vids=allVids().sort(function(a,b){return b.v.views-a.v.views}).slice(0,10).map(function(x){return '- '+x.v.title+' ('+x.c.title+') : '+x.v.views+' vues, '+(x.v.likes||0)+' j’aime'}).join('\n');
+  var ctx='Je suis un petit créateur YouTube francophone. Mes chaînes : '+(chans.map(function(c){return c.title+' ('+(c.subs||0)+' abonnés)'}).join(', ')||'aucune')+'.\n'+(vids?'Mes vidéos :\n'+vids+'\n':'')+(topic?'Sujet : '+topic+'\n':'');
+  var ask={ideas:'Propose-moi 10 idées de Shorts, avec la première phrase d’accroche pour chacune.',titles:'Propose-moi 10 titres courts et honnêtes pour ce sujet.',desc:'Écris une description et 5 hashtags pour ce sujet.',script:'Écris un script de Short de 30 secondes sur ce sujet.',stats:'Analyse ces chiffres et donne-moi 3 actions concrètes. Dis-le si les données sont insuffisantes.'};
+  return ctx+ask[kind]+' Réponds en français.'}
+function vTools(m){
+  var a=el('div','card');a.appendChild(el('b','','Assistant IA (0 €, sans clé)'));a.appendChild(el('p','mute','L’appli prépare ta demande avec tes chiffres. Tu l’envoies à l’appli d’IA gratuite de ton choix. Rien ne part sans ton geste.'));
+  var k=options([['ideas','Idées de Shorts'],['titles','Titres'],['desc','Description et hashtags'],['script','Script de Short'],['stats','Analyser mes chiffres']]),tp=el('input');tp.placeholder='Sujet (facultatif)';
+  var b=el('button','main','Préparer et partager');b.style.width='100%';b.onclick=function(){shareText(aiPrompt(k.value,tp.value.trim()))};a.appendChild(k);a.appendChild(tp);a.appendChild(b);m.appendChild(a);
+  var n=el('div','card');n.appendChild(el('b','','Carnet d’idées'));var inp=el('input');inp.placeholder='Nouvelle idée de vidéo';inp.maxLength=200;var add=el('button','sm','Ajouter'),list=el('div');
+  function draw(){list.textContent='';(S.ideas||[]).forEach(function(x,i){var l=el('div','line'),c=el('input');c.type='checkbox';c.checked=!!x.ok;c.setAttribute('aria-label','Faite');c.onchange=function(){x.ok=c.checked;saveS();draw()};
+    var t=el('span','nm',x.t);t.style.whiteSpace='normal';if(x.ok)t.style.textDecoration='line-through';var d=el('button','sm','✕');d.setAttribute('aria-label','Supprimer');d.onclick=function(){if(confirm('Supprimer cette idée ?')){S.ideas.splice(i,1);saveS();draw()}};
+    l.appendChild(c);l.appendChild(t);l.appendChild(d);list.appendChild(l)})}
+  add.onclick=function(){var v=inp.value.trim();if(!v)return;(S.ideas=S.ideas||[]).unshift({t:v,ok:false});inp.value='';saveS();draw()};
+  n.appendChild(inp);n.appendChild(add);n.appendChild(list);draw();m.appendChild(n);
+  var tc1=el('div','card');tc1.appendChild(el('b','','Vérificateur de titre'));var ti=el('input');ti.placeholder='Écris ton titre';ti.maxLength=100;var res=el('div','mute');
+  ti.oninput=function(){var v=ti.value.trim(),o=[];if(!v){res.textContent='';return}o.push(v.length+' / 100 caractères');if(v.length>60)o.push('long : la fin risque d’être coupée sur téléphone');if(v.length<20)o.push('court : précise le sujet');if(v===v.toUpperCase()&&/[A-Z]/.test(v))o.push('évite le tout en majuscules');if(/[<>]/.test(v))o.push('< et > sont refusés');res.textContent=o.join(' · ')};
+  tc1.appendChild(ti);tc1.appendChild(res);m.appendChild(tc1);
+  var j=el('div','card');j.appendChild(el('b','','Tes jours de publication'));var days=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'],sum={};
+  allVids().forEach(function(x){if(!x.v.date)return;var d=(new Date(x.v.date).getDay()+6)%7;(sum[d]=sum[d]||[]).push(x.v.views)});
+  days.forEach(function(d,i){var l=sum[i];if(l)j.appendChild(el('div','row',d+' : '+fmt(l.reduce(function(a,v){return a+v},0)/l.length)+' vues en moyenne ('+l.length+' vidéo(s))'))});
+  j.appendChild(el('p','mute',allVids().length<10?'Trop peu de vidéos pour en tirer une conclusion.':'Indicatif : les vidéos anciennes ont eu plus de temps pour faire des vues.'));m.appendChild(j);
+  tools(m)}
 function vSet(m){
   if(installEvt){var ib=el('button','main','Installer l’appli sur ce téléphone');ib.style.width='100%';ib.style.marginBottom='10px';ib.onclick=function(){installEvt.prompt();installEvt=null;ib.remove()};m.appendChild(ib)}
   var sc=el('div','card');sc.appendChild(el('b','','Sécurité'));var lm=el('select');
@@ -555,7 +632,7 @@ function vSet(m){
 function render(){
   var m=$('main');m.textContent='';
   if(tab==='up'){var key=chans.map(function(c){return c.id}).join();if(!upView||(!busy&&upView.dataset.k!==key)){upView=el('div');upView.dataset.k=key;vUp(upView)}m.appendChild(upView);navOn();return}
-  ({home:vHome,chans:vChans,set:vSet,vids:function(x){var k=S.per+'|'+chans.map(function(c){return c.id}).join();if(!vidView||vidView.dataset.k!==k){vidView=el('div');vidView.dataset.k=k;vVids(vidView)}x.appendChild(vidView)}})[tab](m);navOn();
+  ({home:vHome,chans:vChans,set:vSet,tools:vTools,vids:function(x){var k=S.per+'|'+chans.map(function(c){return c.id}).join();if(!vidView||vidView.dataset.k!==k){vidView=el('div');vidView.dataset.k=k;vVids(vidView)}x.appendChild(vidView)}})[tab](m);navOn();
 }
 function navOn(){
   document.body.dataset.tab=tab;Array.prototype.forEach.call($('chips').children,function(b){var on=Number(b.dataset.p)===Number(S.per);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
