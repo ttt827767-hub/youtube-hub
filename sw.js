@@ -1,4 +1,4 @@
-var CACHE='yt-hub-v7',FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
+var CACHE='yt-hub-v9',FILES=['./','index.html','manifest.json','icon-192.png','icon-512.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(k){return Promise.all(FILES.map(function(f){return k.add(f).catch(function(){})}))}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(l){return Promise.all(l.filter(function(n){return n.indexOf('yt-hub-')===0&&n!==CACHE}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
